@@ -1,0 +1,9 @@
+name = "shogi-rules-lean"
+version = "0.1.0"
+defaultTargets = ["ShogiRules", "Proofs"]
+
+[[lean_lib]]
+name = "ShogiRules"
+
+[[lean_lib]]
+name = "Proofs"
