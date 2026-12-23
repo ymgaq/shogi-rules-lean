@@ -4,7 +4,7 @@ import ShogiRules.Rule500
 具体例の局面と棋譜。
 -/
 open ShogiRules
-namespace Proofs
+namespace RuleAnalysis
 
 -- (1) 2019年の投稿の図1から、図2が4回目となるまでの18手。
 def warp := ymgHistory
@@ -157,4 +157,4 @@ theorem nifu500_result :
     firstOutcomeWith500Rule defaultCfg nifu500 = some (500, .foulLoss .gote .illegalMove) := by
   decide
 
-end Proofs
+end RuleAnalysis

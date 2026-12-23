@@ -1,9 +1,12 @@
 name = "shogi-rules-lean"
 version = "0.1.0"
-defaultTargets = ["ShogiRules", "Proofs"]
+defaultTargets = ["ShogiRules", "MutualCheck", "RuleAnalysis"]
 
 [[lean_lib]]
 name = "ShogiRules"
 
 [[lean_lib]]
-name = "Proofs"
+name = "MutualCheck"
+
+[[lean_lib]]
+name = "RuleAnalysis"

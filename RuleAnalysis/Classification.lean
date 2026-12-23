@@ -1,12 +1,14 @@
 import ShogiRules.Rule500
+import MutualCheck
 
 /-!
 盤上の着手で結果が割れる5通りの必要十分条件。
-手番どおりに指し、双方が同時に連続王手になる場合は除く。
+初期局面が妥当（`MutualCheck.ValidPos` かつ非手番玉が王手されていない）で、直前まで基礎合法手で
+進んでいる場合、`MutualCheck.no_mutual_perpetual_check` により双方の同時連続王手は自動的に排除される。
 通常千日手と持将棋の組み合わせは両方とも引き分け。500手ルールは王手で延長した場合を含む。
 -/
 open ShogiRules
-namespace Proofs
+namespace RuleAnalysis
 
 def lost (cfg : RuleConfig) (h : History) (t : Nat) (pl : Player) : Prop :=
   pl ∈ foulLosersAt cfg h t
@@ -343,15 +345,30 @@ theorem lost_iff (cfg : RuleConfig) (h : History) (k : Nat)
   rw [List.mem_filter, and_iff_right mem]
   simp [allFoulClauses, losesByFoulAt, hp, hs, and_or_left, or_assoc]
 
-def oneSide (h : History) (t : Nat) : Prop :=
-  ¬ (h.isPerpetualCheckByAt t .sente = true ∧ h.isPerpetualCheckByAt t .gote = true)
+private theorem allStepsBasicLegalInRange_snoc {h : History} {k : Nat} {p : Position} {m : RawMove}
+    (hlegal : h.allStepsBasicLegalInRange 0 k = true)
+    (hp : h.posAt k = some p)
+    (hs : h.stepAt (k + 1) = some ⟨p.turn, .play m⟩)
+    (hm : isBasicLegal p m = true) :
+    h.allStepsBasicLegalInRange 0 (k + 1) = true := by
+  simp only [History.allStepsBasicLegalInRange, Nat.sub_zero, List.all_eq_true, List.mem_map,
+    List.mem_range] at hlegal ⊢
+  rintro j ⟨i, hi, rfl⟩
+  by_cases hik : i < k
+  · exact hlegal (0 + 1 + i) ⟨i, hik, rfl⟩
+  · have heq : i = k := by omega
+    rw [heq]
+    have hidx : 0 + 1 + k = k + 1 := by omega
+    rw [hidx]
+    simp [hp, hs, hm]
 
 theorem five_iff (oh : OffsetHistory) (k : Nat)
     (p : Position) (m : RawMove)
     (hp : oh.history.posAt k = some p)
     (hs : oh.history.stepAt (k+1) = some ⟨p.turn, .play m⟩)
     (hlegal : oh.history.allStepsBasicLegalInRange 0 k = true)
-    (one : oneSide oh.history (k+1)) :
+    (hvalid : MutualCheck.ValidPos oh.history.initial)
+    (hnoOpp : inCheck oh.history.initial oh.history.initial.turn.opponent = false) :
     conflict defaultCfg oh (k+1) ↔ five defaultCfg oh (k+1) p.turn := by
   have exclLim := pawn_not_limit defaultCfg oh k p m hp hs
   have exclOrd := pawn_not_ordinary oh k p m hp hs hlegal
@@ -359,9 +376,19 @@ theorem five_iff (oh : OffsetHistory) (k : Nat)
     fun h => ordinary_no_perpetualCheck h .sente
   have ordNoG : ordinary defaultCfg oh.history (k+1) → oh.history.isPerpetualCheckByAt (k+1) .gote = false :=
     fun h => ordinary_no_perpetualCheck h .gote
-  unfold oneSide at one
-  simp only [conflict, five, lost_iff defaultCfg oh.history k p m _ hp hs, losesByFoulAt, hp, hs,
-    beq_self_eq_true, Bool.true_and, Bool.not_eq_true']
-  cases ht : p.turn <;> simp only [Player.opponent] <;> grind
+  cases hm : isBasicLegal p m with
+  | false =>
+    simp only [conflict, five, lost_iff defaultCfg oh.history k p m _ hp hs, losesByFoulAt, hp, hs,
+      beq_self_eq_true, Bool.true_and, Bool.not_eq_true', hm]
+    cases ht : p.turn <;> simp only [Player.opponent] <;> grind
+  | true =>
+    have hlegal1 : oh.history.allStepsBasicLegalInRange 0 (k + 1) = true :=
+      allStepsBasicLegalInRange_snoc hlegal hp hs hm
+    have one : ¬ (oh.history.isPerpetualCheckByAt (k+1) .sente = true ∧
+        oh.history.isPerpetualCheckByAt (k+1) .gote = true) :=
+      fun ⟨hS, hG⟩ => MutualCheck.no_mutual_perpetual_check oh.history (k+1) hvalid hnoOpp hlegal1 hS hG
+    simp only [conflict, five, lost_iff defaultCfg oh.history k p m _ hp hs, losesByFoulAt, hp, hs,
+      beq_self_eq_true, Bool.true_and, Bool.not_eq_true', hm]
+    cases ht : p.turn <;> simp only [Player.opponent] <;> grind
 
-end Proofs
+end RuleAnalysis

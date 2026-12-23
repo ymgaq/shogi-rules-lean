@@ -1,4 +1,4 @@
-import Proofs.Examples
+import RuleAnalysis.Examples
 
 /-!
 縫田光司作「最後の審判」『詰将棋パラダイス』1997年1月号特別出題。
@@ -8,7 +8,7 @@ import Proofs.Examples
 以下で確かめるのは繰り返しの部分だけで、作品の詰・不詰ではない。
 -/
 open ShogiRules
-namespace Proofs
+namespace RuleAnalysis
 
 def judgment : Position :=
   { board := Board.ofList [
@@ -70,4 +70,4 @@ theorem judgment_uchifuzume (cfg : RuleConfig) :
   rcases cfg with ⟨counter, stale, scoring⟩
   cases counter <;> cases stale <;> cases scoring <;> decide +kernel
 
-end Proofs
+end RuleAnalysis

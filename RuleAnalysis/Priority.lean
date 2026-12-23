@@ -1,11 +1,11 @@
-import Proofs.Scope
+import RuleAnalysis.Scope
 
 /-!
 優先順位の規定案。反則負けは敗者ごとに数え、指し直しは理由を区別する。
 着手前の判定と着手後の判定を混ぜず、同じ一手について適用する。
 -/
 open ShogiRules
-namespace Proofs
+namespace RuleAnalysis
 
 inductive Ruling where
   | loss (player : Player)
@@ -139,4 +139,4 @@ theorem resolved_examples :
     resolve defaultCfg ⟨0, quietWarp⟩ 14 = some (.loss .gote) := by
   repeat' first | apply And.intro | decide
 
-end Proofs
+end RuleAnalysis

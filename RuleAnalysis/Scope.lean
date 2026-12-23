@@ -1,9 +1,9 @@
-import Proofs.Examples
-import Proofs.Classification
+import RuleAnalysis.Examples
+import RuleAnalysis.Classification
 
 /-! 通常の千日手と反則の競合を含む、5つの競合ケースの確認。 -/
 open ShogiRules
-namespace Proofs
+namespace RuleAnalysis
 
 -- 両玉の往復を2回。最後だけ3一から5一に後手玉をワープさせる。
 def quietWarp : History :=
@@ -51,4 +51,4 @@ theorem selected_results :
       some (14, .foulLoss .gote .illegalMove) := by
   repeat' first | apply And.intro | decide
 
-end Proofs
+end RuleAnalysis

@@ -1,4 +1,4 @@
-import Proofs.Priority
+import RuleAnalysis.Priority
 
 /-!
 該当条文の数ではなく、勝敗・引き分けに関する両立可能性を調べる。
@@ -6,7 +6,7 @@ import Proofs.Priority
 通常千日手と他の反則の優先順位は仮定せず、第8条第1項・第8項の文面どおりに独立に判定する。
 -/
 open ShogiRules
-namespace Proofs
+namespace RuleAnalysis
 
 inductive Result where
   | senteWin
@@ -177,16 +177,17 @@ theorem sennichite_foul_conflict (oh : OffsetHistory) (k : Nat) (p : Position) (
     exact Or.inl ⟨rfl, Or.inl hillegal⟩
   cases ht : p.turn <;> simp_all
 
--- 盤上の着手で、それ以前が基礎合法手であり双方の連続王手を除くと、結果の競合は5通りに限られる。
+-- 盤上の着手で、初期局面が妥当であり直前まで基礎合法手なら、結果の競合は5通りに限られる。
 theorem move_causes (oh : OffsetHistory) (k : Nat) (p : Position) (m : RawMove)
     (hp : oh.history.posAt k = some p)
     (hs : oh.history.stepAt (k+1) = some ⟨p.turn, .play m⟩)
     (hlegal : oh.history.allStepsBasicLegalInRange 0 k = true)
-    (one : oneSide oh.history (k+1)) :
+    (hvalid : MutualCheck.ValidPos oh.history.initial)
+    (hnoOpp : inCheck oh.history.initial oh.history.initial.turn.opponent = false) :
     ambiguous (eventAt oh (k+1)).raw ↔ five defaultCfg oh (k+1) p.turn := by
   rw [event_iff]
   simpa only [eventAt, hp, hs, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
-    Event.overlap] using five_iff oh k p m hp hs hlegal one
+    Event.overlap] using five_iff oh k p m hp hs hlegal hvalid hnoOpp
 
 theorem judge_sound {e : Event} {r : Result} (h : e.judge = some r) : e.raw r := by
   cases e with
@@ -273,9 +274,12 @@ private theorem live_allStepsBasicLegal {oh : OffsetHistory} {k : Nat}
     exact ⟨.loss q.turn, hlost, rfl⟩
 
 -- 一局全体の必要十分条件。判定が出た後に指し継いだ部分には仮定も置かない。
+-- 双方連続王手の不可能性定理（`MutualCheck.no_mutual_perpetual_check`）により、
+-- 初期局面の妥当性だけで双方連続王手の除外仮定は不要となる。
 theorem game_five_iff (oh : OffsetHistory)
-    (plays : ∀ t, live oh t → playBefore oh.history t)
-    (one : ∀ t, live oh t → oneSide oh.history t) :
+    (hvalid : MutualCheck.ValidPos oh.history.initial)
+    (hnoOpp : inCheck oh.history.initial oh.history.initial.turn.opponent = false)
+    (plays : ∀ t, live oh t → playBefore oh.history t) :
     ambiguous (original oh) ↔
       ∃ k p m, live oh (k+1) ∧
         oh.history.posAt k = some p ∧
@@ -300,12 +304,26 @@ theorem game_five_iff (oh : OffsetHistory)
           cases act with
           | play m =>
             have hleg := live_allStepsBasicLegal lt (plays _ lt)
-            exact ⟨k, p, m, lt, hp, hs, (five_iff oh k p m hp hs hleg (one _ lt)).mp h⟩
+            exact ⟨k, p, m, lt, hp, hs, (five_iff oh k p m hp hs hleg hvalid hnoOpp).mp h⟩
           | _ => exact False.elim h
       · exact False.elim h
   · rintro ⟨k, p, m, lt, hp, hs, h⟩
     have hleg := live_allStepsBasicLegal lt (plays _ lt)
-    exact ⟨k+1, lt, (event_iff _).mp ((move_causes oh k p m hp hs hleg (one _ lt)).mpr h)⟩
+    exact ⟨k+1, lt, (event_iff _).mp ((move_causes oh k p m hp hs hleg hvalid hnoOpp).mpr h)⟩
+
+-- 平手初期局面からの一局全体の必要十分条件（初期局面の妥当性・双方連続王手の仮定なし）。
+theorem hirate_game_five_iff (oh : OffsetHistory)
+    (hinit : oh.history.initial = MutualCheck.hirateInit)
+    (plays : ∀ t, live oh t → playBefore oh.history t) :
+    ambiguous (original oh) ↔
+      ∃ k p m, live oh (k+1) ∧
+        oh.history.posAt k = some p ∧
+        oh.history.stepAt (k+1) = some ⟨p.turn, .play m⟩ ∧
+        five defaultCfg oh (k+1) p.turn :=
+  game_five_iff oh
+    (hinit ▸ MutualCheck.hirateInit_valid)
+    (hinit ▸ MutualCheck.hirateInit_no_opp_check)
+    plays
 
 theorem revised_iff (oh : OffsetHistory) (r : Result) :
     revised oh r ↔ ∃ t, live oh t ∧ (eventAt oh t).judge = some r := by
@@ -359,4 +377,4 @@ theorem final_result (oh : OffsetHistory) (t : Nat) (h : ∃ r, (eventAt oh t).r
   obtain ⟨r, hr, uniq⟩ := revised_unique oh (reaches_result oh t h)
   exact ⟨r, hr, uniq, zero_sum r⟩
 
-end Proofs
+end RuleAnalysis

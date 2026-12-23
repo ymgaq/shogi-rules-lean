@@ -1,8 +1,8 @@
-import Proofs.Results
+import RuleAnalysis.Results
 
 /-! 着手ごとの結果の検算。各例の前に別の裁定が生じていないことも調べる。 -/
 open ShogiRules
-namespace Proofs
+namespace RuleAnalysis
 
 def clearBefore (oh : OffsetHistory) (t : Nat) : Bool :=
   (List.range t).all fun j => (eventAt oh j).judge.isNone
@@ -69,4 +69,4 @@ theorem bonus_draw (r : Result) : original normal500 r ↔ r = .draw := by
 theorem quiet_warp_resolved : revised ⟨0, quietWarp⟩ .senteWin :=
   (certified all_examples.2.2.2.2.1 all_examples.2.2.2.2.2.1 all_examples.2.2.2.2.2.2).2
 
-end Proofs
+end RuleAnalysis
